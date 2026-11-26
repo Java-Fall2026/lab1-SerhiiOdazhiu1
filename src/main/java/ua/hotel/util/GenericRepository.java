@@ -42,7 +42,7 @@ public class GenericRepository<T> {
         return true;
     }
 
-    public void addAll(Collection<T> newItems) {
+    public void addAll(Collection<? extends T> newItems) {
         for (T item : newItems) {
             add(item);
         }
@@ -75,10 +75,12 @@ public class GenericRepository<T> {
 
     private String identityOf(T item) {
         if (item == null) {
+            log.error("Null item rejected in {}", name);
             throw new IllegalArgumentException("Item must not be null in " + name);
         }
         String id = extractor.identityOf(item);
         if (id == null || id.isBlank()) {
+            log.error("Blank identity rejected in {}", name);
             throw new IllegalArgumentException("Identity must not be blank in " + name);
         }
         return id;

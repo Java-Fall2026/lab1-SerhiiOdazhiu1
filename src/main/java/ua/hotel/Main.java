@@ -117,9 +117,14 @@ public class Main {
         System.out.println("\n11. Repozytorii z CSV");
         GenericRepository<Room> roomRepo =
                 new GenericRepository<>("rooms", r -> String.valueOf(r.getRoomNumber()));
+        int rejected = 0;
         for (Room r : rooms) {
-            roomRepo.addIfAbsent(r);
+            if (!roomRepo.addIfAbsent(r)) {
+                rejected++;
+                System.out.println("Rejected duplicate from CSV: room " + r.getRoomNumber());
+            }
         }
+        System.out.println("Rejected duplicates from CSV: " + rejected);
         System.out.println("Rozmir repozytoriia: " + roomRepo.size());
 
         // Duplicate from CSV: add() must throw, addIfAbsent() must return false
@@ -148,6 +153,8 @@ public class Main {
         System.out.println("Guest ZZ000000 found: " + guestRepo.findByIdentity("ZZ000000").isPresent());
         System.out.println("Room 201 found: " + roomRepo2.findByIdentity("201").isPresent());
         System.out.println("Payment PAY-900 found: " + paymentRepo.findByIdentity("PAY-900").isPresent());
+        System.out.println("Room 999 found: " + roomRepo2.findByIdentity("999").isPresent());
+        System.out.println("Payment PAY-000 found: " + paymentRepo.findByIdentity("PAY-000").isPresent());
 
 // 13. Duplicate: add() catches the exception, addIfAbsent() returns false
         System.out.println("\n13. Dublikat: add i addIfAbsent");

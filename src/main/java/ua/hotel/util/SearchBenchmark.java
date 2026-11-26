@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
+
 public class SearchBenchmark {
 
     private static final int COUNT = 100_000;
@@ -46,8 +47,8 @@ public class SearchBenchmark {
             listTimes[i] = measureList(list, target);
         }
 
-        System.out.println(name + ": Map median " + median(mapTimes) / 1_000
-                + " us, List median " + median(listTimes) / 1_000 + " us");
+        System.out.println(name + ": Map median " + median(mapTimes) / ROUNDS
+                + " ns/search, List median " + median(listTimes) / ROUNDS + " ns/search");
     }
 
     private static long measureMap(GenericRepository<Room> repo, String target) {
