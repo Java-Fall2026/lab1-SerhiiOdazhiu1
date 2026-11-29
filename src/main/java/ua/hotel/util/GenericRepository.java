@@ -8,6 +8,9 @@ import java.util.Optional;
 import java.util.Collection;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import java.util.Comparator;
+import java.util.Collections;
+import java.util.stream.Stream;
 
 public class GenericRepository<T> {
 
@@ -47,6 +50,26 @@ public class GenericRepository<T> {
             add(item);
         }
     }
+    public List<T> findAllSorted(Comparator<T> comparator) {
+        List<T> result = items.values().stream()
+                .sorted(comparator)
+                .toList();
+        log.info("Sorted {} by custom comparator: {} items", name, result.size());
+        return result;
+    }
+
+    public List<T> findAllSortedByIdentity(SortOrder order) {
+        Comparator<String> byKey = Comparator.naturalOrder();
+        if (order == SortOrder.DESC) {
+            byKey = byKey.reversed();
+        }
+        List<T> result = items.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey(byKey))
+                .map(Map.Entry::getValue)
+                .toList();
+        log.info("Sorted {} by identity {}: {} items", name, order, result.size());
+        return result;
+    }
 
     public boolean removeByIdentity(String identity) {
         if (items.remove(identity) != null) {
@@ -69,8 +92,20 @@ public class GenericRepository<T> {
         return new ArrayList<>(items.values());
     }
 
+    public Stream<T> stream() {
+        return items.values().stream();
+    }
+
     public int size() {
         return items.size();
+    }
+
+    protected void logSearch(String criterion, int found) {
+        if (found == 0) {
+            log.warn("Search in {} by {}: nothing found", name, criterion);
+        } else {
+            log.info("Search in {} by {}: found {}", name, criterion, found);
+        }
     }
 
     private String identityOf(T item) {

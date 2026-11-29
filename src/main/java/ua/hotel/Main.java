@@ -7,20 +7,20 @@ import ua.hotel.model.HotelPayment;
 import ua.hotel.model.Room;
 import ua.hotel.model.RoomType;
 import ua.hotel.util.HotelUtils;
-
 import java.time.LocalDate;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ua.hotel.util.RoomCsvReader;
 import java.util.List;
+import ua.hotel.util.GenericRepository;
+import ua.hotel.util.DuplicateIdentityException;
+import java.util.TreeSet;
+import java.util.Comparator;
+import ua.hotel.util.RoomRepository;
+import ua.hotel.util.GuestRepository;
+import ua.hotel.util.SortOrder;
+import java.util.Map;
 
-import ua.hotel.util.GenericRepository;
-import ua.hotel.util.DuplicateIdentityException;
-import ua.hotel.model.Guest;
-import ua.hotel.model.HotelPayment;
-import ua.hotel.util.DuplicateIdentityException;
-import ua.hotel.util.GenericRepository;
 
 public class Main {
     private static final Logger log = LoggerFactory.getLogger(Main.class);
@@ -169,5 +169,103 @@ public class Main {
         System.out.println("\n14. Vydalennia");
         System.out.println("Remove 201: " + roomRepo2.removeByIdentity("201"));
         System.out.println("Remove 201 again: " + roomRepo2.removeByIdentity("201"));
+
+        // 15. TreeSet with a comparator that is not consistent with equals
+        System.out.println("\n15. TreeSet z komparatorom");
+        TreeSet<Room> byType = new TreeSet<>(
+                Comparator.comparing(Room::getRoomType));
+        byType.add(new Room(301, RoomType.SUITE, 2000.0));
+        byType.add(new Room(302, RoomType.SUITE, 2100.0));
+        System.out.println("Rozmir TreeSet: " + byType.size());
+        System.out.println("Element: " + byType.first().getRoomNumber());
+
+        // 16. Stream can be consumed only once
+        System.out.println("\n16. Strim odnorazovyi");
+        RoomRepository roomRepo5 = new RoomRepository();
+        roomRepo5.add(new Room(401, RoomType.SINGLE, 500.0));
+        java.util.stream.Stream<Room> once = roomRepo5.stream();
+        System.out.println("Pershyi prohin: " + once.count());
+        try {
+            System.out.println("Drugyi prohin: " + once.count());
+        } catch (IllegalStateException e) {
+            log.error("Stream reused: {}", e.getMessage());
+        }
+
+        // 17. Domain repositories: fill, sort, search, group, aggregate
+        System.out.println("\n17. Domenni repozytoriii");
+        RoomRepository roomRepo17 = new RoomRepository();
+        roomRepo17.add(new Room(501, RoomType.DELUXE, 2400.0));
+        roomRepo17.add(new Room(502, RoomType.SINGLE, 850.0));
+        roomRepo17.add(new Room(503, RoomType.DOUBLE, 1300.5));
+        roomRepo17.add(new Room(504, RoomType.DELUXE, 2400.0));
+
+        GuestRepository guestRepo17 = new GuestRepository();
+        guestRepo17.add(new Guest("KK111111", "Ivan", "Shevchenko", LocalDate.of(1990, 5, 20)));
+        guestRepo17.add(new Guest("KK222222", "Petro", "Shevchenko", LocalDate.of(1985, 3, 10)));
+        guestRepo17.add(new Guest("KK333333", "Olena", "Bondar", LocalDate.of(2000, 7, 1)));
+
+        // Natural order (Comparable)
+        System.out.println("Natural order rooms: " + roomRepo17.findAll().stream()
+                .sorted().map(Room::getRoomNumber).toList());
+
+        // Domain sort, multi-level with reversed
+        System.out.println("Type then price desc: " + roomRepo17.sortedByTypeThenPriceDesc()
+                .stream().map(Room::getRoomNumber).toList());
+        System.out.println("Guests by last then first name: " + guestRepo17.sortedByLastNameThenFirstName()
+                .stream().map(Guest::passportNumber).toList());
+
+        // findAllSortedByIdentity in both directions
+        System.out.println("Identity ASC: " + roomRepo17.findAllSortedByIdentity(SortOrder.ASC)
+                .stream().map(Room::getRoomNumber).toList());
+        System.out.println("Identity DESC: " + roomRepo17.findAllSortedByIdentity(SortOrder.DESC)
+                .stream().map(Room::getRoomNumber).toList());
+
+        // TreeSet with a comparator not consistent with equals
+        TreeSet<Room> byType17 = new TreeSet<>(Comparator.comparing(Room::getRoomType));
+        byType17.add(new Room(601, RoomType.SUITE, 2000.0));
+        byType17.add(new Room(602, RoomType.SUITE, 2100.0));
+        System.out.println("TreeSet size: " + byType17.size());
+
+        // Search by each criterion
+        System.out.println("Type contains DOU: " + roomRepo17.findByTypeContaining("DOU")
+                .stream().map(Room::getRoomNumber).toList());
+        System.out.println("Price 800..1400: " + roomRepo17.findByPriceBetween(800.0, 1400.0)
+                .stream().map(Room::getRoomNumber).toList());
+        System.out.println("DELUXE up to 2500: " + roomRepo17.findByTypeAndMaxPrice(RoomType.DELUXE, 2500.0)
+                .stream().map(Room::getRoomNumber).toList());
+        System.out.println("Last name contains 'shev': " + guestRepo17.findByLastNameContaining("shev")
+                .stream().map(Guest::passportNumber).toList());
+
+        // Optional unwrapping without isPresent()/get()
+        String firstDeluxe = roomRepo17.findFirstByType(RoomType.DELUXE)
+                .map(r -> "room " + r.getRoomNumber()).orElse("none");
+        System.out.println("First DELUXE: " + firstDeluxe);
+        String missingGuest = guestRepo17.findFirstByPassport("ZZ000000")
+                .map(Guest::firstName).orElseGet(() -> "unknown guest");
+        System.out.println("Missing guest: " + missingGuest);
+        roomRepo17.findFirstByType(RoomType.SUITE)
+                .ifPresent(r -> System.out.println("Suite found: " + r.getRoomNumber()));
+        try {
+            roomRepo17.findFirstByType(RoomType.SUITE)
+                    .orElseThrow(() -> new IllegalStateException("no suite"));
+        } catch (IllegalStateException e) {
+            System.out.println("orElseThrow: " + e.getMessage());
+        }
+
+        // Grouping and aggregation
+        Map<RoomType, List<Room>> byTypeMap = roomRepo17.groupByType();
+        System.out.println("Groups by type: " + byTypeMap.size());
+        System.out.println("Counts by type: " + roomRepo17.countByType());
+        System.out.println("Total price per night: " + roomRepo17.totalPricePerNight());
+        System.out.println("Oldest birth date: " + guestRepo17.oldestBirthDate().orElse(null));
+
+        // Stream consumed twice
+        java.util.stream.Stream<Room> once17 = roomRepo17.stream();
+        once17.count();
+        try {
+            once17.count();
+        } catch (IllegalStateException e) {
+            log.error("Stream reused in block 17: {}", e.getMessage());
+        }
     }
 }
