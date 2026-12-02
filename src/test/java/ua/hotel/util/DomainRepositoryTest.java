@@ -159,4 +159,51 @@ class DomainRepositoryTest {
         once.count();
         assertThrows(IllegalStateException.class, once::count);
     }
+
+    @Test
+    @DisplayName("text search returns only rooms whose type contains the fragment")
+    void textSearchFiltersByFragment() {
+        RoomRepository repo = roomsWith(
+                new Room(901, RoomType.DOUBLE, 900.0),
+                new Room(902, RoomType.SINGLE, 500.0));
+        List<Room> found = repo.findByTypeContaining("DOU");
+        assertEquals(1, found.size());
+        assertEquals(901, found.get(0).getRoomNumber());
+    }
+
+    @Test
+    @DisplayName("guest text search is case-insensitive and excludes non-matching names")
+    void guestTextSearchCaseInsensitive() {
+        GuestRepository repo = guestsWith(
+                new Guest("GG111111", "Ivan", "Shevchenko", LocalDate.of(1990, 1, 1)),
+                new Guest("GG222222", "Olena", "Bondar", LocalDate.of(1991, 1, 1)));
+        List<Guest> found = repo.findByLastNameContaining("SHEV");
+        assertEquals(1, found.size());
+        assertEquals("GG111111", found.get(0).passportNumber());
+    }
+
+    @Test
+    @DisplayName("guest date range excludes dates outside the range")
+    void guestDateRangeExcludesOutside() {
+        GuestRepository repo = guestsWith(
+                new Guest("HH111111", "Ivan", "A", LocalDate.of(1980, 1, 1)),
+                new Guest("HH222222", "Petro", "B", LocalDate.of(1990, 1, 1)),
+                new Guest("HH333333", "Olena", "C", LocalDate.of(2000, 1, 1)));
+        List<Guest> found = repo.findByBirthDateBetween(
+                LocalDate.of(1985, 1, 1), LocalDate.of(1995, 1, 1));
+        assertEquals(1, found.size());
+        assertEquals("HH222222", found.get(0).passportNumber());
+    }
+
+    @Test
+    @DisplayName("guest two-condition search requires both name and birth date")
+    void guestTwoConditionsRequireBoth() {
+        GuestRepository repo = guestsWith(
+                new Guest("JJ111111", "Ivan", "Shevchenko", LocalDate.of(1990, 1, 1)),
+                new Guest("JJ222222", "Petro", "Shevchenko", LocalDate.of(2005, 1, 1)),
+                new Guest("JJ333333", "Olena", "Bondar", LocalDate.of(2005, 1, 1)));
+        List<Guest> found = repo.findByLastNameAndBornAfter("shev", LocalDate.of(2000, 1, 1));
+        assertEquals(1, found.size());
+        assertEquals("JJ222222", found.get(0).passportNumber());
+    }
 }

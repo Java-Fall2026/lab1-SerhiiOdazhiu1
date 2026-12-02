@@ -22,18 +22,20 @@ public class GuestRepository extends GenericRepository<Guest> {
     public List<Guest> sortedByLastNameThenFirstName() {
         return findAllSorted(
                 Comparator.comparing(Guest::lastName)
-                        .thenComparing(Guest::firstName));
+                        .thenComparing(Guest::firstName),
+                "last name, then first name");
     }
 
     public List<Guest> sortedByBirthDateNullsLast() {
         return findAllSorted(
                 Comparator.comparing(Guest::birthDate,
-                        Comparator.nullsLast(Comparator.naturalOrder())));
+                        Comparator.nullsLast(Comparator.naturalOrder())),
+                "birth date, nulls last");
     }
 
     public List<Guest> findByLastNameContaining(String fragment) {
         String needle = fragment.toLowerCase();
-        List<Guest> result = findAll().stream()
+        List<Guest> result = stream()
                 .filter(g -> g.lastName().toLowerCase().contains(needle))
                 .sorted(Comparator.comparing(Guest::lastName))
                 .toList();
@@ -42,7 +44,7 @@ public class GuestRepository extends GenericRepository<Guest> {
     }
 
     public List<Guest> findByBirthDateBetween(LocalDate from, LocalDate to) {
-        List<Guest> result = findAll().stream()
+        List<Guest> result = stream()
                 .filter(g -> !g.birthDate().isBefore(from) && !g.birthDate().isAfter(to))
                 .sorted()
                 .toList();
@@ -52,7 +54,7 @@ public class GuestRepository extends GenericRepository<Guest> {
 
     public List<Guest> findByLastNameAndBornAfter(String fragment, LocalDate after) {
         String needle = fragment.toLowerCase();
-        List<Guest> result = findAll().stream()
+        List<Guest> result = stream()
                 .filter(g -> g.lastName().toLowerCase().contains(needle))
                 .filter(g -> g.birthDate().isAfter(after))
                 .sorted()
@@ -62,7 +64,7 @@ public class GuestRepository extends GenericRepository<Guest> {
     }
 
     public Optional<Guest> findFirstByPassport(String passportNumber) {
-        Optional<Guest> result = findAll().stream()
+        Optional<Guest> result = stream()
                 .filter(g -> g.passportNumber().equals(passportNumber))
                 .findFirst();
         if (result.isEmpty()) {
@@ -74,18 +76,34 @@ public class GuestRepository extends GenericRepository<Guest> {
     }
 
     public Map<String, List<Guest>> groupByLastName() {
-        return findAll().stream()
+        Map<String, List<Guest>> result = stream()
                 .collect(Collectors.groupingBy(Guest::lastName));
+        log.info("Grouped guests by last name: {} groups", result.size());
+        return result;
     }
 
     public Map<String, Long> countByLastName() {
-        return findAll().stream()
+        Map<String, Long> result = stream()
                 .collect(Collectors.groupingBy(Guest::lastName, Collectors.counting()));
+        log.info("Counted guests by last name: {} groups", result.size());
+        return result;
     }
 
     public Optional<LocalDate> oldestBirthDate() {
-        return findAll().stream()
+        Optional<LocalDate> result = stream()
                 .map(Guest::birthDate)
                 .min(Comparator.naturalOrder());
+        log.info("Oldest birth date among {} guests", size());
+        return result;
+    }
+
+    public List<String> distinctLastNames() {
+        List<String> result = stream()
+                .map(Guest::lastName)
+                .distinct()
+                .sorted()
+                .toList();
+        log.info("Distinct last names: {}", result.size());
+        return result;
     }
 }

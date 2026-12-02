@@ -50,11 +50,11 @@ public class GenericRepository<T> {
             add(item);
         }
     }
-    public List<T> findAllSorted(Comparator<T> comparator) {
+    public List<T> findAllSorted(Comparator<T> comparator, String criterion) {
         List<T> result = items.values().stream()
                 .sorted(comparator)
                 .toList();
-        log.info("Sorted {} by custom comparator: {} items", name, result.size());
+        log.info("Sorted {} by {}: {} items", name, criterion, result.size());
         return result;
     }
 

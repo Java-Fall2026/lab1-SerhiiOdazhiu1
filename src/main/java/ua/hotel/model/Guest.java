@@ -3,6 +3,7 @@ import ua.common.BaseEntity;
 import java.time.LocalDate;
 import ua.hotel.util.HotelUtils;
 import java.util.Objects;
+import java.util.Comparator;
 
 
 public record Guest(String passportNumber, String firstName, String lastName, LocalDate birthDate)
@@ -17,7 +18,11 @@ public record Guest(String passportNumber, String firstName, String lastName, Lo
 
     @Override
     public int compareTo(Guest other) {
-        return passportNumber.compareTo(other.passportNumber);
+        return Comparator.comparing(Guest::passportNumber)
+                .thenComparing(Guest::firstName)
+                .thenComparing(Guest::lastName)
+                .thenComparing(Guest::birthDate)
+                .compare(this, other);
     }
 
 }
