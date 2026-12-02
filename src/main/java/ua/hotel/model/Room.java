@@ -3,7 +3,7 @@ import ua.common.BaseEntity;
 import ua.hotel.util.HotelUtils;
 import java.util.Objects;
 
-public class Room extends BaseEntity{
+public class Room extends BaseEntity implements Comparable<Room> {
     private final int roomNumber;
     private final RoomType roomType;
     private double pricePerNight;
@@ -13,6 +13,15 @@ public class Room extends BaseEntity{
         this.roomNumber = HotelUtils.requirePositive(roomNumber, "Room number");
         this.roomType = HotelUtils.requireNonNull(roomType, "Room type");
         setPricePerNight(pricePerNight);
+    }
+
+    public String identity() {
+        return String.valueOf(roomNumber);
+    }
+
+    @Override
+    public int compareTo(Room other) {
+        return Integer.compare(this.roomNumber, other.roomNumber);
     }
 
     public int getRoomNumber(){
