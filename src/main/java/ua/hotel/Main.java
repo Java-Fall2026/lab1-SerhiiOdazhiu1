@@ -289,7 +289,8 @@ public class Main {
         System.out.println("Guests: read " + guestResult.read()
                 + ", added " + guestResult.added()
                 + ", rejected " + guestResult.rejected().size());
-        guestResult.rejected().forEach(msg -> System.out.println("  rejected: " + msg));
+        guestResult.rejected().forEach(r -> System.out.println("  rejected: " + r.source()
+                + " record " + r.recordNumber() + ": " + r.field() + " " + r.message()));
 
         RoomRepository roomFile = new RoomRepository();
         FileStorage<Room> roomStorage = new FileStorage<>(Room.class);
@@ -298,7 +299,8 @@ public class Main {
         System.out.println("Rooms: read " + roomResult.read()
                 + ", added " + roomResult.added()
                 + ", rejected " + roomResult.rejected().size());
-        roomResult.rejected().forEach(msg -> System.out.println("  rejected: " + msg));
+        roomResult.rejected().forEach(r -> System.out.println("  rejected: " + r.source()
+                + " record " + r.recordNumber() + ": " + r.field() + " " + r.message()));
 
         // Broken file must not stop the program
         LoadResult brokenResult = guestLoader.load(config.path("broken.file"));

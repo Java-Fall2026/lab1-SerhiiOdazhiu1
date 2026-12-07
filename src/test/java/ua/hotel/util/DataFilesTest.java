@@ -111,7 +111,11 @@ class DataFilesTest {
         LoadResult result = loader.load(file);
         assertEquals(3, result.read());
         assertEquals(1, result.added());
-        assertEquals(2, result.rejected().size());
+        long rejectedRecords = result.rejected().stream()
+                .map(RejectedRecord::recordNumber)
+                .distinct()
+                .count();
+        assertEquals(2, rejectedRecords);
         assertEquals(1, repo.size());
     }
 
