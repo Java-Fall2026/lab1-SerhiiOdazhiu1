@@ -20,11 +20,20 @@ import ua.hotel.util.RoomRepository;
 import ua.hotel.util.GuestRepository;
 import ua.hotel.util.SortOrder;
 import java.util.Map;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import ua.hotel.util.AppConfig;
+import ua.hotel.util.DataLoader;
+import ua.hotel.util.FileStorage;
+import ua.hotel.util.GuestRepository;
+import ua.hotel.util.LoadResult;
+import ua.hotel.util.RoomRepository;
+import java.nio.file.Path;
 
 
 public class Main {
     private static final Logger log = LoggerFactory.getLogger(Main.class);
-    public static void main(String[] args) {
+    public static void main(String[] args) throws java.io.IOException {
 
         // 1
         System.out.println("1. Record: stvorennia i dostup do komponentiv");
@@ -267,5 +276,52 @@ public class Main {
         } catch (IllegalStateException e) {
             log.error("Stream reused in block 17: {}", e.getMessage());
         }
+
+        // 18. File storage, validation, loading with rejection
+        System.out.println("\n18. Fajly, validatsiia, zavantazhennia");
+        AppConfig config = new AppConfig("app.properties");
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+
+        GuestRepository guestFile = new GuestRepository();
+        FileStorage<Guest> guestStorage = new FileStorage<>(Guest.class);
+        DataLoader<Guest> guestLoader = new DataLoader<>(guestStorage, validator, guestFile);
+        LoadResult guestResult = guestLoader.load(config.path("guests.file"));
+        System.out.println("Guests: read " + guestResult.read()
+                + ", added " + guestResult.added()
+                + ", rejected " + guestResult.rejected().size());
+        guestResult.rejected().forEach(msg -> System.out.println("  rejected: " + msg));
+
+        RoomRepository roomFile = new RoomRepository();
+        FileStorage<Room> roomStorage = new FileStorage<>(Room.class);
+        DataLoader<Room> roomLoader = new DataLoader<>(roomStorage, validator, roomFile);
+        LoadResult roomResult = roomLoader.load(config.path("rooms.file"));
+        System.out.println("Rooms: read " + roomResult.read()
+                + ", added " + roomResult.added()
+                + ", rejected " + roomResult.rejected().size());
+        roomResult.rejected().forEach(msg -> System.out.println("  rejected: " + msg));
+
+        // Broken file must not stop the program
+        LoadResult brokenResult = guestLoader.load(config.path("broken.file"));
+        System.out.println("Broken file: read " + brokenResult.read()
+                + ", added " + brokenResult.added()
+                + ", rejected " + brokenResult.rejected().size());
+
+        // Change content, save to a new file, load it back
+        guestFile.add(new Guest("ZZ999999", "Test", "Person", LocalDate.of(1999, 9, 9)));
+        Path saved = Path.of("data", "guests-saved.json");
+        FileStorage<Guest> saveStorage = new FileStorage<>(Guest.class);
+        try {
+            saveStorage.save(saved, guestFile.findAll());
+            System.out.println("Saved " + guestFile.size() + " guests to " + saved);
+        } catch (java.io.IOException e) {
+            log.error("Cannot save guests to {}: {}", saved, e.getMessage(), e);
+        }
+
+        GuestRepository reloaded = new GuestRepository();
+        FileStorage<Guest> reloadStorage = new FileStorage<>(Guest.class);
+        DataLoader<Guest> reloadLoader = new DataLoader<>(reloadStorage, validator, reloaded);
+        LoadResult reloadResult = reloadLoader.load(saved);
+        System.out.println("Reloaded: added " + reloadResult.added()
+                + ", same content: " + reloaded.findAll().equals(guestFile.findAll()));
     }
 }

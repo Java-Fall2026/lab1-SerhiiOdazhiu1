@@ -56,6 +56,9 @@ public class RoomCsvReader {
             int roomNumber = Integer.parseInt(parts[0].trim());
             RoomType type = RoomType.valueOf(parts[1].trim());
             double price = Double.parseDouble(parts[2].trim());
+            if (price <= 0) {
+                throw new IllegalArgumentException("Price per night must be greater than 0, got: " + price);
+            }
             return new Room(roomNumber, type, price);
         } catch (IllegalArgumentException e) {
             throw new InvalidDataException("Line " + lineNumber + ": " + e.getMessage(), e);
