@@ -1,0 +1,118 @@
+### 1. GET колекції кімнат (200)
+GET http://localhost:8081/api/rooms
+
+### 2. GET конкретної кімнати за id (200 або 404)
+GET http://localhost:8081/api/rooms/101
+
+### 3. GET неіснуючої кімнати (404 ApiError)
+GET http://localhost:8081/api/rooms/999999
+
+### 4. GET колекції кімнат з фільтрацією, сортуванням і пагінацією
+GET http://localhost:8081/api/rooms?minPrice=500&sort=price&order=DESC&limit=5&offset=0
+
+### 5. GET статистики кімнат (агрегація)
+GET http://localhost:8081/api/rooms/stats
+
+### 6. POST валідної кімнати (201 + Location)
+POST http://localhost:8081/api/rooms
+Content-Type: application/json
+
+{
+  "roomNumber": 777,
+  "roomType": "SINGLE",
+  "pricePerNight": 600.0
+}
+
+### 7. POST дубліката кімнати (409 Conflict)
+POST http://localhost:8081/api/rooms
+Content-Type: application/json
+
+{
+  "roomNumber": 777,
+  "roomType": "SINGLE",
+  "pricePerNight": 600.0
+}
+
+### 8. POST невалідної кімнати (400 + violations)
+POST http://localhost:8081/api/rooms
+Content-Type: application/json
+
+{
+  "roomNumber": -5,
+  "roomType": "DELUXE",
+  "pricePerNight": 100.0
+}
+
+### 9. POST з битим JSON (400 Bad Request)
+POST http://localhost:8081/api/rooms
+Content-Type: application/json
+
+{ "roomNumber": 777, "roomType": "SINGLE",
+
+### 10. POST з неправильним Content-Type (415 Unsupported Media Type)
+POST http://localhost:8081/api/rooms
+Content-Type: text/plain
+
+hello
+
+### 11. PUT оновлення кімнати (200)
+PUT http://localhost:8081/api/rooms/777
+Content-Type: application/json
+
+{
+  "roomNumber": 777,
+  "roomType": "SINGLE",
+  "pricePerNight": 750.0
+}
+
+### 12. PUT з невідповідним id у шляху та тілі (400 Bad Request)
+PUT http://localhost:8081/api/rooms/777
+Content-Type: application/json
+
+{
+  "roomNumber": 778,
+  "roomType": "SINGLE",
+  "pricePerNight": 750.0
+}
+
+### 13. PUT неіснуючої кімнати (404 Not Found)
+PUT http://localhost:8081/api/rooms/888888
+Content-Type: application/json
+
+{
+  "roomNumber": 888888,
+  "roomType": "SINGLE",
+  "pricePerNight": 750.0
+}
+
+### 14. Непідтримуваний метод для шляху (405 Method Not Allowed)
+DELETE http://localhost:8081/api/rooms
+
+### 15. Невідомий шлях (404 у форматі ApiError)
+GET http://localhost:8081/api/unknown
+
+### 16. Невалідний query-параметр (400 Bad Request)
+GET http://localhost:8081/api/rooms?sort=unknownField&order=SIDEWAYS&limit=abc
+
+### 17. DELETE кімнати (204 No Content)
+DELETE http://localhost:8081/api/rooms/777
+
+### 18. GET гостей (200)
+GET http://localhost:8081/api/guests
+
+### 19. POST гостя з кирилицею (201)
+POST http://localhost:8081/api/guests
+Content-Type: application/json
+
+{
+  "passportNumber": "MT123456",
+  "firstName": "Олександр",
+  "lastName": "Коваленко",
+  "birthDate": "1998-05-15"
+}
+
+### 20. GET створеного гостя (200)
+GET http://localhost:8081/api/guests/MT123456
+
+### 21. DELETE створеного гостя (204)
+DELETE http://localhost:8081/api/guests/MT123456

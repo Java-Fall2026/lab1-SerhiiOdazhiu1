@@ -25,4 +25,16 @@ public class AppConfig {
         }
         return Path.of(value.trim());
     }
+
+    public int intRequired(String key) {
+        String value = props.getProperty(key);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Missing property key: " + key);
+        }
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid integer for key " + key + ": " + value, e);
+        }
+    }
 }
