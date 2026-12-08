@@ -1,6 +1,10 @@
 package ua.hotel.api;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Validator;
 import org.eclipse.jetty.ee10.servlet.FilterHolder;
 import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
@@ -11,8 +15,6 @@ import ua.hotel.util.GuestRepository;
 import ua.hotel.util.RoomRepository;
 
 import java.util.EnumSet;
-
-import jakarta.servlet.DispatcherType;
 
 public class ApiServer {
 
@@ -47,6 +49,7 @@ public class ApiServer {
 
         context.addServlet(new ServletHolder(new RoomServlet(rooms, json)), "/api/rooms/*");
         context.addServlet(new ServletHolder(new GuestServlet(guests, json)), "/api/guests/*");
+        context.addServlet(new ServletHolder(new FallbackNotFoundServlet()), "/");
 
         server.setHandler(context);
         server.start();
@@ -61,5 +64,12 @@ public class ApiServer {
 
     public int port() {
         return actualPort;
+    }
+
+    private static final class FallbackNotFoundServlet extends HttpServlet {
+        @Override
+        protected void service(HttpServletRequest req, HttpServletResponse resp) {
+            throw new NotFoundException("Ресурс не знайдено: " + req.getRequestURI());
+        }
     }
 }

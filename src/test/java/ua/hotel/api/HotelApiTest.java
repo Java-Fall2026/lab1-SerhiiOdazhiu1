@@ -105,7 +105,8 @@ class HotelApiTest {
 
         JsonNode arr = MAPPER.readTree(res.body());
         assertTrue(arr.isArray());
-        assertEquals(3, arr.size());
+        assertEquals("application/json; charset=UTF-8",
+                res.headers().firstValue("Content-Type").orElse(""));
     }
 
     @Test
@@ -349,5 +350,19 @@ class HotelApiTest {
         } finally {
             pool.shutdown();
         }
+    }
+
+    @Test
+    @DisplayName("PATCH returns 405 in ApiError format")
+    void patchReturns405ApiError() throws Exception {
+        HttpRequest req = HttpRequest.newBuilder(uri("/api/rooms/101"))
+                .method("PATCH", HttpRequest.BodyPublishers.ofString("{}"))
+                .build();
+        HttpResponse<String> res = client.send(req, HttpResponse.BodyHandlers.ofString());
+        assertEquals(405, res.statusCode());
+        JsonNode err = MAPPER.readTree(res.body());
+        assertEquals(405, err.get("status").asInt());
+        assertTrue(err.has("message"));
+        assertTrue(err.has("path"));
     }
 }

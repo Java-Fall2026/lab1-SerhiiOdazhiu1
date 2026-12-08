@@ -311,7 +311,7 @@ public class Main {
 
         // Change content, save to a new file, load it back
         guestFile.add(new Guest("ZZ999999", "Test", "Person", LocalDate.of(1999, 9, 9)));
-        Path saved = Path.of("data", "guests-saved.json");
+        Path saved = config.path("guests.saved");
         FileStorage<Guest> saveStorage = new FileStorage<>(Guest.class);
         try {
             saveStorage.save(saved, guestFile.findAll());

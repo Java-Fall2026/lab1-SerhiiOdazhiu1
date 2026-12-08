@@ -2,17 +2,28 @@ package ua.hotel.api;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import java.util.Set;
+
 public final class QueryParams {
 
     private QueryParams() {}
 
-    /** Returns the parameter value, or null if absent or blank. */
+    /** Перевіряє, що всі передані query-параметри входять до білого списку. */
+    public static void requireAllowed(HttpServletRequest req, Set<String> allowed) {
+        for (String key : req.getParameterMap().keySet()) {
+            if (!allowed.contains(key)) {
+                throw new BadRequestException("Невідомий query-параметр: " + key);
+            }
+        }
+    }
+
+    /** Повертає значення параметра або null, якщо воно відсутнє чи порожнє. */
     public static String text(HttpServletRequest req, String name) {
         String value = req.getParameter(name);
         return (value == null || value.isBlank()) ? null : value.trim();
     }
 
-    /** Returns the integer parameter, or the default if absent. Throws 400 for a non-number or a negative value. */
+    /** Повертає ціле число >= 0 або значення за замовчуванням. */
     public static int nonNegativeInt(HttpServletRequest req, String name, int defaultValue) {
         String value = text(req, name);
         if (value == null) {
@@ -22,15 +33,15 @@ public final class QueryParams {
         try {
             number = Integer.parseInt(value);
         } catch (NumberFormatException e) {
-            throw new BadRequestException("Parameter " + name + " must be an integer, got: " + value);
+            throw new BadRequestException("Параметр " + name + " має бути цілим числом");
         }
         if (number < 0) {
-            throw new BadRequestException("Parameter " + name + " must be >= 0, got: " + number);
+            throw new BadRequestException("Параметр " + name + " не може бути від'ємним");
         }
         return number;
     }
 
-    /** Returns the decimal parameter, or null if absent. Throws 400 for a non-number. */
+    /** Повертає дробове число або null, якщо параметр відсутній. */
     public static Double decimal(HttpServletRequest req, String name) {
         String value = text(req, name);
         if (value == null) {
@@ -39,7 +50,7 @@ public final class QueryParams {
         try {
             return Double.parseDouble(value);
         } catch (NumberFormatException e) {
-            throw new BadRequestException("Parameter " + name + " must be a number, got: " + value);
+            throw new BadRequestException("Параметр " + name + " має бути числом");
         }
     }
 }

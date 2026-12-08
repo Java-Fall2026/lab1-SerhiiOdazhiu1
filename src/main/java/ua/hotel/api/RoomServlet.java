@@ -1,30 +1,43 @@
 package ua.hotel.api;
 
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import ua.hotel.model.Room;
+import ua.hotel.model.RoomType;
 import ua.hotel.util.DuplicateIdentityException;
 import ua.hotel.util.RoomRepository;
-import java.util.LinkedHashMap;
-import java.io.IOException;
-import java.util.List;
-import ua.hotel.model.RoomType;
 import ua.hotel.util.SortOrder;
+
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-
+import java.util.Set;
 
 public class RoomServlet extends HttpServlet {
 
-    private final RoomRepository repository;
-    private final JsonSupport json;
+    private static final Set<String> ALLOWED_QUERY_PARAMS = Set.of(
+            "sort", "order", "type", "minPrice", "maxPrice", "limit", "offset"
+    );
+
+    private static final Set<String> ALLOWED_METHODS = Set.of(
+            "GET", "POST", "PUT", "DELETE"
+    );
+
     private static final Map<String, Comparator<Room>> SORTS = Map.of(
             "price", Comparator.comparingDouble(Room::getPricePerNight),
             "number", Comparator.comparingInt(Room::getRoomNumber),
             "type", Comparator.comparing(Room::getRoomType));
+
+    private final RoomRepository repository;
+    private final JsonSupport json;
 
     public RoomServlet(RoomRepository repository, JsonSupport json) {
         this.repository = repository;
@@ -32,18 +45,32 @@ public class RoomServlet extends HttpServlet {
     }
 
     @Override
+    protected void service(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        if (!ALLOWED_METHODS.contains(req.getMethod())) {
+            throw new MethodNotAllowedException(
+                    "Метод " + req.getMethod() + " не підтримується для цього ресурсу");
+        }
+        super.service(req, resp);
+    }
+
+    @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         String id = PathParser.identityFrom(req.getPathInfo());
         if ("stats".equals(id)) {
+            QueryParams.requireAllowed(req, Set.of());
             json.write(resp, 200, roomStats());
             return;
         }
         if (id != null) {
+            QueryParams.requireAllowed(req, Set.of());
             Room room = repository.findByIdentity(id)
-                    .orElseThrow(() -> new NotFoundException("Room not found: " + id));
+                    .orElseThrow(() -> new NotFoundException("Кімнату не знайдено: " + id));
             json.write(resp, 200, room);
             return;
         }
+
+        QueryParams.requireAllowed(req, ALLOWED_QUERY_PARAMS);
 
         String sort = QueryParams.text(req, "sort");
         String orderText = QueryParams.text(req, "order");
@@ -87,7 +114,7 @@ public class RoomServlet extends HttpServlet {
     private Comparator<Room> sortBy(String sort) {
         Comparator<Room> comparator = SORTS.get(sort);
         if (comparator == null) {
-            throw new BadRequestException("Unknown sort: " + sort + ", allowed: " + SORTS.keySet());
+            throw new BadRequestException("Невідомий параметр сортування: " + sort);
         }
         return comparator;
     }
@@ -99,7 +126,7 @@ public class RoomServlet extends HttpServlet {
         try {
             return SortOrder.valueOf(order.toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Unknown order: " + order + ", allowed: ASC, DESC");
+            throw new BadRequestException("Невідомий напрямок сортування: " + order);
         }
     }
 
@@ -107,22 +134,23 @@ public class RoomServlet extends HttpServlet {
         try {
             return RoomType.valueOf(type.toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Unknown room type: " + type);
+            throw new BadRequestException("Невідомий тип кімнати: " + type);
         }
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         if (PathParser.identityFrom(req.getPathInfo()) != null) {
-            throw new MethodNotAllowedException("POST is allowed only on /api/rooms");
+            throw new MethodNotAllowedException("POST дозволено лише для /api/rooms");
         }
         Room room = json.readValid(req, Room.class);
         try {
             repository.add(room);
         } catch (DuplicateIdentityException e) {
-            throw new ConflictException(e.getMessage());
+            throw new ConflictException("Кімната з таким ідентифікатором уже існує");
         }
-        resp.setHeader("Location", req.getContextPath() + "/api/rooms/" + repository.identityOf(room));
+        String encodedId = encodeSegment(repository.identityOf(room));
+        resp.setHeader("Location", req.getContextPath() + "/api/rooms/" + encodedId);
         json.write(resp, 201, room);
     }
 
@@ -130,14 +158,14 @@ public class RoomServlet extends HttpServlet {
     protected void doPut(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         String id = PathParser.identityFrom(req.getPathInfo());
         if (id == null) {
-            throw new MethodNotAllowedException("PUT requires /api/rooms/{id}");
+            throw new MethodNotAllowedException("PUT вимагає /api/rooms/{id}");
         }
         Room room = json.readValid(req, Room.class);
         if (!repository.identityOf(room).equals(id)) {
-            throw new BadRequestException("Identity in body does not match path");
+            throw new BadRequestException("Ідентифікатор у тілі запиту не збігається з параметром шляху");
         }
         if (!repository.replace(room)) {
-            throw new NotFoundException("Room not found: " + id);
+            throw new NotFoundException("Кімнату не знайдено: " + id);
         }
         json.write(resp, 200, room);
     }
@@ -146,11 +174,15 @@ public class RoomServlet extends HttpServlet {
     protected void doDelete(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         String id = PathParser.identityFrom(req.getPathInfo());
         if (id == null) {
-            throw new MethodNotAllowedException("DELETE requires /api/rooms/{id}");
+            throw new MethodNotAllowedException("DELETE вимагає /api/rooms/{id}");
         }
         if (!repository.removeByIdentity(id)) {
-            throw new NotFoundException("Room not found: " + id);
+            throw new NotFoundException("Кімнату не знайдено: " + id);
         }
         resp.setStatus(204);
+    }
+
+    private static String encodeSegment(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }
 }

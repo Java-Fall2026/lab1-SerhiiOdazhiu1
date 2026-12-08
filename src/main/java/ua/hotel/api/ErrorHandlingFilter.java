@@ -30,9 +30,6 @@ public class ErrorHandlingFilter implements Filter {
         HttpServletRequest req = (HttpServletRequest) request;
         HttpServletResponse resp = (HttpServletResponse) response;
         try {
-            if (!isKnownPath(req.getRequestURI(), req.getContextPath())) {
-                throw new NotFoundException("No such resource: " + req.getRequestURI());
-            }
             chain.doFilter(request, response);
         } catch (ValidationFailedException e) {
             writeError(req, resp, e.status(), e.error(), e.getMessage(), e.violations());
@@ -40,17 +37,11 @@ public class ErrorHandlingFilter implements Filter {
             writeError(req, resp, e.status(), e.error(), e.getMessage(), List.of());
         } catch (DuplicateIdentityException e) {
             writeError(req, resp, 409, "Conflict", e.getMessage(), List.of());
-        } catch (RuntimeException e) {
-            log.error("Unexpected error on {} {}", req.getMethod(), req.getRequestURI(), e);
+        } catch (Throwable t) {
+            log.error("Unexpected error on {} {}", req.getMethod(), req.getRequestURI(), t);
             writeError(req, resp, 500, "Internal Server Error",
                     "Внутрішня помилка сервера", List.of());
         }
-    }
-
-    private static boolean isKnownPath(String uri, String contextPath) {
-        String path = uri.substring(contextPath.length());
-        return path.equals("/api/rooms") || path.startsWith("/api/rooms/")
-                || path.equals("/api/guests") || path.startsWith("/api/guests/");
     }
 
     private void writeError(HttpServletRequest req, HttpServletResponse resp, int status,
