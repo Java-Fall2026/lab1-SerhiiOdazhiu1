@@ -1,30 +1,40 @@
 package ua.hotel;
 
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import ua.hotel.api.ApiServer;
 import ua.hotel.model.Booking;
 import ua.hotel.model.BookingStatus;
 import ua.hotel.model.Guest;
 import ua.hotel.model.HotelPayment;
 import ua.hotel.model.Room;
 import ua.hotel.model.RoomType;
-import ua.hotel.util.HotelUtils;
-import java.time.LocalDate;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import ua.hotel.util.RoomCsvReader;
-import java.util.List;
-import ua.hotel.util.GenericRepository;
+import ua.hotel.util.AppConfig;
+import ua.hotel.util.DataLoader;
 import ua.hotel.util.DuplicateIdentityException;
-import java.util.TreeSet;
-import java.util.Comparator;
-import ua.hotel.util.RoomRepository;
+import ua.hotel.util.FileStorage;
+import ua.hotel.util.GenericRepository;
 import ua.hotel.util.GuestRepository;
+import ua.hotel.util.HotelUtils;
+import ua.hotel.util.JsonMapperFactory;
+import ua.hotel.util.LoadResult;
+import ua.hotel.util.RoomCsvReader;
+import ua.hotel.util.RoomRepository;
 import ua.hotel.util.SortOrder;
-import java.util.Map;
 
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
 
 public class Main {
     private static final Logger log = LoggerFactory.getLogger(Main.class);
-    public static void main(String[] args) {
+
+    public static void main(String[] args) throws Exception {
 
         // 1
         System.out.println("1. Record: stvorennia i dostup do komponentiv");
@@ -156,7 +166,7 @@ public class Main {
         System.out.println("Room 999 found: " + roomRepo2.findByIdentity("999").isPresent());
         System.out.println("Payment PAY-000 found: " + paymentRepo.findByIdentity("PAY-000").isPresent());
 
-// 13. Duplicate: add() catches the exception, addIfAbsent() returns false
+        // 13. Duplicate: add() catches the exception, addIfAbsent() returns false
         System.out.println("\n13. Dublikat: add i addIfAbsent");
         try {
             roomRepo2.add(new Room(201, RoomType.SUITE, 2000.0));
@@ -165,7 +175,7 @@ public class Main {
         }
         System.out.println("addIfAbsent: " + roomRepo2.addIfAbsent(new Room(201, RoomType.SUITE, 2000.0)));
 
-// 14. Remove present and missing
+        // 14. Remove present and missing
         System.out.println("\n14. Vydalennia");
         System.out.println("Remove 201: " + roomRepo2.removeByIdentity("201"));
         System.out.println("Remove 201 again: " + roomRepo2.removeByIdentity("201"));
@@ -267,5 +277,88 @@ public class Main {
         } catch (IllegalStateException e) {
             log.error("Stream reused in block 17: {}", e.getMessage());
         }
+
+        // 18. File storage, validation, loading with rejection
+        System.out.println("\n18. Fajly, validatsiia, zavantazhennia");
+        AppConfig config = new AppConfig("app.properties");
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+
+        GuestRepository guestFile = new GuestRepository();
+        FileStorage<Guest> guestStorage = new FileStorage<>(Guest.class);
+        DataLoader<Guest> guestLoader = new DataLoader<>(guestStorage, validator, guestFile);
+        LoadResult guestResult = guestLoader.load(config.path("guests.file"));
+        System.out.println("Guests: read " + guestResult.read()
+                + ", added " + guestResult.added()
+                + ", rejected " + guestResult.rejected().size());
+        guestResult.rejected().forEach(r -> System.out.println("  rejected: " + r.source()
+                + " record " + r.recordNumber() + ": " + r.field() + " " + r.message()));
+
+        RoomRepository roomFile = new RoomRepository();
+        FileStorage<Room> roomStorage = new FileStorage<>(Room.class);
+        DataLoader<Room> roomLoader = new DataLoader<>(roomStorage, validator, roomFile);
+        LoadResult roomResult = roomLoader.load(config.path("rooms.file"));
+        System.out.println("Rooms: read " + roomResult.read()
+                + ", added " + roomResult.added()
+                + ", rejected " + roomResult.rejected().size());
+        roomResult.rejected().forEach(r -> System.out.println("  rejected: " + r.source()
+                + " record " + r.recordNumber() + ": " + r.field() + " " + r.message()));
+
+        // Broken file must not stop the program
+        LoadResult brokenResult = guestLoader.load(config.path("broken.file"));
+        System.out.println("Broken file: read " + brokenResult.read()
+                + ", added " + brokenResult.added()
+                + ", rejected " + brokenResult.rejected().size());
+
+        // Change content, save to a new file, load it back
+        guestFile.add(new Guest("ZZ999999", "Test", "Person", LocalDate.of(1999, 9, 9)));
+        Path saved = config.path("guests.saved");
+        FileStorage<Guest> saveStorage = new FileStorage<>(Guest.class);
+        try {
+            saveStorage.save(saved, guestFile.findAll());
+            System.out.println("Saved " + guestFile.size() + " guests to " + saved);
+        } catch (java.io.IOException e) {
+            log.error("Cannot save guests to {}: {}", saved, e.getMessage(), e);
+        }
+
+        GuestRepository reloaded = new GuestRepository();
+        FileStorage<Guest> reloadStorage = new FileStorage<>(Guest.class);
+        DataLoader<Guest> reloadLoader = new DataLoader<>(reloadStorage, validator, reloaded);
+        LoadResult reloadResult = reloadLoader.load(saved);
+        System.out.println("Reloaded: added " + reloadResult.added()
+                + ", same content: " + reloaded.findAll().equals(guestFile.findAll()));
+
+        // 19. Start REST API server and register shutdown hook
+        System.out.println("\n19. Zapusk REST API servera");
+        int serverPort = config.intRequired("server.port");
+        Path guestsSavedPath = config.path("guests.saved");
+        Path roomsSavedPath = config.path("rooms.saved");
+        FileStorage<Room> roomSaveStorage = new FileStorage<>(Room.class);
+
+        ApiServer apiServer = new ApiServer(
+                serverPort,
+                roomFile,
+                guestFile,
+                JsonMapperFactory.json(),
+                validator
+        );
+        apiServer.start();
+        System.out.println("API server started at http://localhost:" + apiServer.port());
+
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            log.info("Shutdown signal received, stopping API server...");
+            try {
+                apiServer.stop();
+            } catch (Exception e) {
+                log.error("Error stopping API server: {}", e.getMessage(), e);
+            }
+
+            try {
+                guestStorage.save(guestsSavedPath, guestFile.findAll());
+                roomSaveStorage.save(roomsSavedPath, roomFile.findAll());
+                log.info("Saved repositories to {} and {}", guestsSavedPath, roomsSavedPath);
+            } catch (Exception e) {
+                log.error("Error saving repositories on shutdown: {}", e.getMessage(), e);
+            }
+        }, "api-shutdown-hook"));
     }
 }
