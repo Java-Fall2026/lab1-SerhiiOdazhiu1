@@ -99,14 +99,14 @@ class HotelApiTest {
     void getCollectionReturns200AndJsonArray() throws Exception {
         HttpResponse<String> res = get("/api/rooms");
         assertEquals(200, res.statusCode());
+
         String contentType = res.headers().firstValue("Content-Type").orElse("");
-        assertTrue(contentType.contains("application/json"));
-        assertTrue(contentType.toLowerCase().contains("utf-8"));
+        String normalized = contentType.toLowerCase(java.util.Locale.ROOT).replace(" ", "");
+        assertEquals("application/json;charset=utf-8", normalized,
+                "Unexpected Content-Type: " + contentType);
 
         JsonNode arr = MAPPER.readTree(res.body());
         assertTrue(arr.isArray());
-        assertEquals("application/json; charset=UTF-8",
-                res.headers().firstValue("Content-Type").orElse(""));
     }
 
     @Test
